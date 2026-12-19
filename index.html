@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Two Two Focus Rentals</title>
+<meta name="theme-color" content="#1d3a5f">
+<meta name="description" content="Two Two Focus Rentals – rent statements, deposits and tenancy agreements">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=2">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TTF Rentals">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html,body{margin:0;height:100%;background:#1d3a5f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff;padding-top:env(safe-area-inset-top);box-sizing:border-box;display:none}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;background:#1d3a5f;padding:24px;box-sizing:border-box;text-align:center}
+  .screen img{width:88px;height:88px;border-radius:20px}
+  .screen h1{margin:0;font-size:22px}
+  .screen p{margin:0;font-size:15px;opacity:.88;max-width:34ch;line-height:1.45}
+  #choose{display:none}
+  .card{background:#fff;color:#1d2b3a;border-radius:14px;padding:16px;width:100%;max-width:380px;text-align:left;box-sizing:border-box}
+  .card h2{margin:0 0 6px;font-size:16px}
+  .card p{color:#4a5a6a;opacity:1;font-size:14px;margin:0 0 10px}
+  .card input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:10px;border:1px solid #c5cfda;border-radius:8px}
+  .btn{display:block;width:100%;margin-top:10px;font:inherit;font-weight:600;font-size:15px;border:0;border-radius:8px;padding:11px;cursor:pointer;background:#f4c430;color:#1d2b3a}
+  .btn.alt{background:#e7edf3}
+  .err{color:#b3261e;font-size:13px;margin-top:6px;min-height:1em}
+  #bar{position:fixed;left:0;right:0;bottom:0;display:none;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#152c49;color:#fff;font-size:14px;align-items:center;z-index:5}
+  #bar a,#bar button{color:#1d2b3a;background:#f4c430;border:0;border-radius:8px;padding:8px 12px;font-weight:600;text-decoration:none;font-size:14px;cursor:pointer}
+  #bar #x{background:transparent;color:#fff;padding:8px}
+  #bar span{flex:1;line-height:1.35}
+  #bar{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<iframe id="app" title="Two Two Focus Rentals" allow="clipboard-write"></iframe>
+
+<div id="splash" class="screen"><img src="icons/icon-192.png?v=2" alt=""><p>Opening Two Two Focus Rentals&hellip;</p></div>
+
+<div id="choose" class="screen">
+  <img src="icons/icon-192.png?v=2" alt="">
+  <h1>Two Two Focus Rentals</h1>
+  <div class="card">
+    <h2>Tenant</h2>
+    <p>Paste the private link the property management team sent you on WhatsApp.</p>
+    <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="Paste your link here">
+    <div class="err" id="err"></div>
+    <button class="btn" id="goTenant" type="button">Open my rent statement</button>
+  </div>
+  <div class="card">
+    <h2>Management</h2>
+    <p>Committee members sign in with the admin PIN.</p>
+    <button class="btn alt" id="goAdmin" type="button">Management sign-in</button>
+  </div>
+</div>
+
+<div id="bar"><span id="msg"></span><button id="inst" hidden type="button">Install app</button><button id="copy" hidden type="button">Copy link</button><a id="open" target="_blank" rel="noopener" hidden>Open in browser</a><button id="x" type="button" aria-label="Close">&times;</button></div>
+
+<script>
+  // The rent app itself runs on Google Apps Script; this page makes it installable on phones.
+  var APP = 'https://script.google.com/macros/s/AKfycbxWwEvPwZtGqB85_VPgTAeMH9HDKDcT15_JA3NDwBNM29J6C3Ehx4NHtwjKtSufT1HphA/exec';
+  var KEY = 'ttf_rent_mode';   // "t:<token>" for a tenant, "admin" for management
+  var $ = function (id) { return document.getElementById(id); };
+  var store = {
+    get: function () { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } },
+    set: function (v) { try { localStorage.setItem(KEY, v); } catch (e) {} },
+    clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
+  };
+  function tokenFrom(s) {
+    s = String(s || '').trim();
+    var m = s.match(/[?&]t=([A-Za-z0-9]{16,64})/); if (m) return m[1];
+    return /^[A-Za-z0-9]{16,64}$/.test(s) ? s : '';
+  }
+  function showBar(text, opts) {
+    $('msg').textContent = text; $('bar').style.display = 'flex';
+    $('open').hidden = !(opts && opts.open);
+  }
+  $('x').onclick = function () { $('bar').style.display = 'none'; };
+
+  // A personal link (…/rent/?t=…) or ?admin chooses the mode and remembers it on this phone.
+  var qs = new URLSearchParams(location.search);
+  if (qs.has('reset')) store.clear();
+  var t = tokenFrom(location.search);
+  if (t) store.set('t:' + t); else if (qs.has('admin')) store.set('admin');
+  if (t || qs.has('admin') || qs.has('reset')) history.replaceState(null, '', location.pathname);
+
+  function open(mode) {
+    var src = mode === 'admin' ? APP : APP + '?t=' + encodeURIComponent(mode.slice(2));
+    $('choose').style.display = 'none'; $('splash').style.display = 'flex';
+    var f = $('app'); $('open').href = src;
+    f.onload = function () { f.style.display = 'block'; $('splash').style.display = 'none'; };
+    f.src = src;
+    setTimeout(function () { if ($('splash').style.display !== 'none') showBar('Taking long? Check your connection.', {open: true}); }, 12000);
+  }
+  function choose() { $('splash').style.display = 'none'; $('choose').style.display = 'flex'; }
+
+  $('goTenant').onclick = function () {
+    var tok = tokenFrom($('link').value);
+    if (!tok) { $('err').textContent = 'That does not look like your rent link. Copy the whole link from the WhatsApp message and paste it here.'; return; }
+    store.set('t:' + tok); open('t:' + tok);
+  };
+  $('goAdmin').onclick = function () { store.set('admin'); open('admin'); };
+
+  var mode = store.get();
+  if (mode === 'admin' || mode.indexOf('t:') === 0) open(mode); else choose();
+
+  // Android: offer the install button when Chrome allows it.
+  var deferred;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e; $('inst').hidden = false;
+    showBar('Install Two Two Focus Rentals on this phone');
+    $('inst').onclick = function () { deferred.prompt(); deferred.userChoice.then(function () { $('bar').style.display = 'none'; $('inst').hidden = true; }); };
+  });
+  // Install help when the browser does not offer its own install prompt (iPhone, WhatsApp's built-in browser, other browsers).
+  var ua = navigator.userAgent,
+      ios = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1),
+      android = /android/i.test(ua),
+      inApp = /WhatsApp|FBAN|FBAV|Instagram|; wv\)|Line\//i.test(ua),
+      iosSafari = ios && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua),
+      standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  function fullLink() {
+    var m = store.get(), base = location.origin + location.pathname;
+    return m.indexOf('t:') === 0 ? base + '?t=' + m.slice(2) : (m === 'admin' ? base + '?admin' : base);
+  }
+  $('copy').onclick = function () {
+    var l = fullLink(), done = function () { $('msg').textContent = 'Link copied. Open ' + (ios ? 'Safari' : 'Chrome') + ', paste it in the address bar, then install.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(l).then(done, function () { prompt('Copy this link:', l); });
+    else prompt('Copy this link:', l);
+  };
+  if (!standalone) setTimeout(function () {
+    if (deferred) return;                       // Chrome already offered "Install app"
+    var text;
+    if (inApp || (ios && !iosSafari)) { text = 'To install the app, open this link in ' + (ios ? 'Safari' : 'Chrome') + ': tap Copy link, then paste it in ' + (ios ? 'Safari' : 'Chrome') + '.'; $('copy').hidden = false; }
+    else if (ios) text = 'To install: tap the Share button, then "Add to Home Screen".';
+    else if (android) text = 'To install: tap the \u22EE menu at the top right, then "Install app" or "Add to Home screen".';
+    else return;
+    showBar(text);
+  }, 3500);
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {scope: './'});
+</script>
+</body>
+</html>
