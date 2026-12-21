@@ -1,9 +1,12 @@
 # 22 Focus Investment Rentals
 
-Installable app for the group's 13 rental houses (TT1–TT13). It opens the rentals Google Apps Script web app full screen and installs on Android (Chrome: "Install app") and iPhone (Safari: Share > "Add to Home Screen").
+Two separate installable apps for the group's 13 rental houses (TT1–TT13). Both open the rentals Google Apps Script web app full screen. No rent data is stored here; it stays in the Google Sheet.
 
-- Tenants open their private link (`…/?t=…`, sent from the admin page). If the installed app has no link saved (for example on iPhone), it asks for it once.
-- Committee members open `…/?admin` and sign in with the admin PIN.
-- `…/?reset` clears the saved choice on that phone.
+| App | Address | Who |
+|---|---|---|
+| **22 Focus Rent** (tenant) | `/tenant/?t=<token>` | Each tenant, from the private link sent from the admin page. Opens only that tenant's statement, deposit and agreement. |
+| **22 Focus Admin** | `/admin/` | Committee members; sign in with the admin PIN. |
 
-No rent data is stored here; it stays in the Google Sheet.
+- Install: Android Chrome menu > "Install app"; iPhone Safari Share > "Add to Home Screen".
+- If the tenant app has no link saved (for example on iPhone), it asks for the link once. `/tenant/?reset` clears it.
+- Old links (`/?t=…`) forward to the tenant app. The root has no app of its own.
