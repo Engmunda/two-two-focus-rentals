@@ -4,6 +4,7 @@
 <script>
   // Old links (…/two-two-focus-rentals/?t=…) go to the tenant app. Management uses …/admin/.
   if (/[?&]t=/.test(location.search)) location.replace('tenant/' + location.search);
+  else if (/[?&]admin/.test(location.search)) location.replace('admin/');
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { if (new URL(r.scope).pathname === '/two-two-focus-rentals/') r.unregister(); }); });
 </script>
 </head><body style="font-family:system-ui,sans-serif;padding:24px;color:#1d2b3a">
